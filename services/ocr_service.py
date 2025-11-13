@@ -1,5 +1,7 @@
 from google.cloud import vision
 import os
+import json
+import base64
 from dotenv import load_dotenv
 
 # Load environment variables
@@ -12,17 +14,33 @@ class OCRService:
         """
         Initialize the OCR service with Google Cloud Vision client
         
-        The credentials are loaded from the GOOGLE_APPLICATION_CREDENTIALS
-        environment variable which points to the JSON key file
+        The credentials can be loaded either from:
+        1. GOOGLE_APPLICATION_CREDENTIALS file (local development)
+        2. GCP_CREDENTIALS_BASE64 environment variable (Render deployment)
         """
         try:
-            # Verify credentials file exists
-            creds_path = os.getenv('GOOGLE_APPLICATION_CREDENTIALS')
-            if not creds_path or not os.path.exists(creds_path):
-                raise Exception(f"Credentials file not found at: {creds_path}")
+            # Check if we have base64 credentials (deployment)
+            base64_creds = os.getenv('GCP_CREDENTIALS_BASE64')
             
-            # Initialize Vision API client
-            self.client = vision.ImageAnnotatorClient()
+            if base64_creds:
+                # Deployment mode: decode base64 credentials
+                credentials_json = base64.b64decode(base64_creds).decode('utf-8')
+                credentials_dict = json.loads(credentials_json)
+                
+                # Create credentials from dictionary
+                from google.oauth2 import service_account
+                credentials = service_account.Credentials.from_service_account_info(credentials_dict)
+                
+                # Initialize Vision API client with credentials
+                self.client = vision.ImageAnnotatorClient(credentials=credentials)
+            else:
+                # Local development mode: use credentials file
+                creds_path = os.getenv('GOOGLE_APPLICATION_CREDENTIALS')
+                if not creds_path or not os.path.exists(creds_path):
+                    raise Exception(f"Credentials file not found at: {creds_path}")
+                
+                # Initialize Vision API client (uses GOOGLE_APPLICATION_CREDENTIALS automatically)
+                self.client = vision.ImageAnnotatorClient()
             
         except Exception as e:
             raise Exception(f"Failed to initialize OCR service: {str(e)}")

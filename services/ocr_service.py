@@ -15,32 +15,37 @@ class OCRService:
         Initialize the OCR service with Google Cloud Vision client
         
         The credentials can be loaded either from:
-        1. GOOGLE_APPLICATION_CREDENTIALS file (local development)
-        2. GCP_CREDENTIALS_BASE64 environment variable (Render deployment)
+        1. GCP_CREDENTIALS_BASE64 environment variable (Render deployment) - PRIORITY
+        2. GOOGLE_APPLICATION_CREDENTIALS file (local development) - FALLBACK
         """
         try:
-            # Check if we have base64 credentials (deployment)
+            # Check if we have base64 credentials (deployment) - CHECK THIS FIRST
             base64_creds = os.getenv('GCP_CREDENTIALS_BASE64')
             
-            if base64_creds:
+            if base64_creds and base64_creds.strip():
                 # Deployment mode: decode base64 credentials
-                credentials_json = base64.b64decode(base64_creds).decode('utf-8')
-                credentials_dict = json.loads(credentials_json)
-                
-                # Create credentials from dictionary
-                from google.oauth2 import service_account
-                credentials = service_account.Credentials.from_service_account_info(credentials_dict)
-                
-                # Initialize Vision API client with credentials
-                self.client = vision.ImageAnnotatorClient(credentials=credentials)
+                try:
+                    credentials_json = base64.b64decode(base64_creds).decode('utf-8')
+                    credentials_dict = json.loads(credentials_json)
+                    
+                    # Create credentials from dictionary
+                    from google.oauth2 import service_account
+                    credentials = service_account.Credentials.from_service_account_info(credentials_dict)
+                    
+                    # Initialize Vision API client with credentials
+                    self.client = vision.ImageAnnotatorClient(credentials=credentials)
+                    print("✅ OCR Service initialized with base64 credentials")
+                except Exception as e:
+                    raise Exception(f"Failed to decode base64 credentials: {str(e)}")
             else:
                 # Local development mode: use credentials file
                 creds_path = os.getenv('GOOGLE_APPLICATION_CREDENTIALS')
                 if not creds_path or not os.path.exists(creds_path):
-                    raise Exception(f"Credentials file not found at: {creds_path}")
+                    raise Exception(f"Neither GCP_CREDENTIALS_BASE64 nor valid GOOGLE_APPLICATION_CREDENTIALS found. Please set one of these environment variables.")
                 
                 # Initialize Vision API client (uses GOOGLE_APPLICATION_CREDENTIALS automatically)
                 self.client = vision.ImageAnnotatorClient()
+                print("✅ OCR Service initialized with credentials file")
             
         except Exception as e:
             raise Exception(f"Failed to initialize OCR service: {str(e)}")

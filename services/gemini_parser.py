@@ -22,7 +22,7 @@ class GeminiParser:
             genai.configure(api_key=api_key)
             
             # Use Gemini 1.5 Flash (free tier, fast, efficient)
-            self.model = genai.GenerativeModel('gemini-2.5-flash-preview-05-20')
+            self.model = genai.GenerativeModel('gemini-flash-latest')
             
         except Exception as e:
             raise Exception(f"Failed to initialize Gemini parser: {str(e)}")
